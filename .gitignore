@@ -1,0 +1,18 @@
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+
+# Local runtime data & downloads
+data/
+*.db
+*.part
+*.edm.json
+
+# IDE / OS
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>EDM Extension</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="card">
+    <div class="header">
+      <div class="brand">
+        <span class="logo">EDM</span>
+        <span class="subtitle">Emad Download Manager</span>
+      </div>
+      <span id="status-pill" class="pill offline">Checking...</span>
+    </div>
+
+    <div class="stats" id="stats-box">
+      <div class="stat">
+        <span class="stat-label">Active</span>
+        <span class="stat-value" id="active-count">0</span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Total</span>
+        <span class="stat-value" id="total-count">0</span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Speed</span>
+        <span class="stat-value accent" id="total-speed">0 B/s</span>
+      </div>
+    </div>
+
+    <div class="video-box">
+      <select id="quality-select">
+        <option value="Best Quality (MP4)">Best Quality (MP4)</option>
+        <option value="1080p HD">1080p HD</option>
+        <option value="720p HD">720p HD</option>
+        <option value="480p SD">480p SD</option>
+        <option value="360p">360p</option>
+        <option value="Audio Only (MP3)">Audio Only (MP3)</option>
+      </select>
+      <button id="page-video-btn" class="video-btn">🎬 Download Video from This Page</button>
+    </div>
+
+    <label class="toggle-row">
+      <span>Intercept Chrome Downloads</span>
+      <input type="checkbox" id="intercept-toggle" checked />
+    </label>
+
+    <div class="quick-send">
+      <input type="url" id="url-input" placeholder="Paste any file or video URL..." />
+      <button id="send-btn">Download</button>
+    </div>
+
+    <p id="feedback" class="feedback"></p>
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>
