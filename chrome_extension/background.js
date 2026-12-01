@@ -153,8 +153,14 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   }
 });
 
-// Intercept Chrome downloads when enabled and EDM is running
+// Intercept ONLY genuinely new in-progress Chrome downloads (never historical items on browser startup)
 chrome.downloads.onCreated.addListener(async (item) => {
+  if (item.state !== "in_progress") return;
+  if (item.startTime) {
+    const ageMs = Date.now() - Date.parse(item.startTime);
+    if (!Number.isFinite(ageMs) || ageMs > 15000) return;
+  }
+
   const enabled = await getInterceptEnabled();
   if (!enabled) return;
 
