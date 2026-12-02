@@ -505,8 +505,15 @@ class DownloadManager:
                 with self._lock:
                     task.url = final_url
                     if _needs_probed_name(task.filename):
+                        old_cat = task.category
                         task.filename = probed_name
                         task.category = detect_category(task.filename)
+                        if (
+                            self.settings.organize_by_category
+                            and task.category != old_cat
+                            and task.save_dir == self.resolve_save_dir(None, old_cat)
+                        ):
+                            task.save_dir = self.resolve_save_dir(None, task.category)
                     task.total_size = total_size
                     task.supports_range = supports_range
                     task.segments = self._build_segments(task)
