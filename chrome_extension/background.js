@@ -186,7 +186,8 @@ chrome.downloads.onCreated.addListener(async (item) => {
       url,
       filename,
       referrer: item.referrer || "",
-      auto_start: true
+      auto_start: false,
+      choose_quality: true
     });
     notify("Intercepted by EDM", filename ? `Downloading ${filename} in EDM` : "Download sent to EDM.");
   } catch (err) {
