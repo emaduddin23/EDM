@@ -32,6 +32,17 @@ class RangeTestHandler(http.server.BaseHTTPRequestHandler):
             self.send_response(200)
             self.send_header("Content-Length", str(len(PAYLOAD_1MB)))
             self.end_headers()
+        elif self.path == "/download?id=123":
+            self.send_response(200)
+            self.send_header("Content-Length", "16")
+            self.send_header("Content-Disposition", 'attachment; filename="report.pdf"')
+            self.send_header("Content-Type", "application/pdf")
+            self.end_headers()
+        elif self.path == "/print_admit.php":
+            self.send_response(200)
+            self.send_header("Content-Length", "16")
+            self.send_header("Content-Type", "application/pdf")
+            self.end_headers()
         else:
             self.send_response(404)
             self.end_headers()
@@ -62,6 +73,15 @@ class RangeTestHandler(http.server.BaseHTTPRequestHandler):
             self.send_header("Content-Length", str(len(PAYLOAD_1MB)))
             self.end_headers()
             self._write_throttled(PAYLOAD_1MB)
+        elif self.path in {"/download?id=123", "/print_admit.php"}:
+            pdf_bytes = b"%PDF-1.4\n1 0 obj"
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(pdf_bytes)))
+            self.send_header("Content-Type", "application/pdf")
+            if self.path == "/download?id=123":
+                self.send_header("Content-Disposition", 'attachment; filename="report.pdf"')
+            self.end_headers()
+            self.wfile.write(pdf_bytes)
         else:
             self.send_response(404)
             self.end_headers()
@@ -204,6 +224,27 @@ class TestEDM(unittest.TestCase):
         self.assertFalse(is_video_site_url("https://example.com/archive.zip"))
         self.assertIn("1080p HD", QUALITY_PRESETS)
         self.assertIn("Audio Only (MP3)", QUALITY_PRESETS)
+
+    def test_pdf_extension_and_gdrive_filename(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            storage = StorageManager(Path(tmp) / "data")
+            save_dir = Path(tmp) / "downloads"
+            mgr = DownloadManager(storage=storage)
+            mgr.update_settings(
+                AppSettings(default_save_dir=str(save_dir), organize_by_category=False)
+            )
+            try:
+                t1 = mgr.add_download(f"{self.base_url}/download?id=123")
+                self._wait_for_status(t1, {DownloadStatus.COMPLETED, DownloadStatus.ERROR})
+                self.assertEqual(t1.status, DownloadStatus.COMPLETED, t1.error_message)
+                self.assertEqual(t1.filename, "report.pdf")
+
+                t2 = mgr.add_download(f"{self.base_url}/print_admit.php")
+                self._wait_for_status(t2, {DownloadStatus.COMPLETED, DownloadStatus.ERROR})
+                self.assertEqual(t2.status, DownloadStatus.COMPLETED, t2.error_message)
+                self.assertEqual(t2.filename, "print_admit.pdf")
+            finally:
+                mgr.shutdown()
 
     def test_extension_bridge(self):
         import requests as req

@@ -79,6 +79,67 @@ def _parse_content_disposition(header_val: Optional[str]) -> Optional[str]:
     return None
 
 
+_SCRIPT_EXTS = {".php", ".asp", ".aspx", ".jsp", ".cgi", ".ashx", ".do", ".action"}
+
+_MIME_TO_EXT = {
+    "application/pdf": ".pdf",
+    "application/zip": ".zip",
+    "application/x-zip-compressed": ".zip",
+    "application/x-rar-compressed": ".rar",
+    "application/vnd.rar": ".rar",
+    "application/x-7z-compressed": ".7z",
+    "application/gzip": ".gz",
+    "application/msword": ".doc",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": ".docx",
+    "application/vnd.ms-excel": ".xls",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": ".xlsx",
+    "application/vnd.ms-powerpoint": ".ppt",
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation": ".pptx",
+    "application/vnd.android.package-archive": ".apk",
+    "application/x-msdownload": ".exe",
+    "application/x-msi": ".msi",
+    "image/jpeg": ".jpg",
+    "image/png": ".png",
+    "image/gif": ".gif",
+    "image/webp": ".webp",
+    "video/mp4": ".mp4",
+    "video/x-matroska": ".mkv",
+    "video/webm": ".webm",
+    "audio/mpeg": ".mp3",
+    "audio/wav": ".wav",
+    "audio/mp4": ".m4a",
+}
+
+
+def _apply_mime_extension(filename: str, content_type: Optional[str]) -> str:
+    if not content_type:
+        return filename
+    mime = content_type.split(";")[0].strip().lower()
+    ext = _MIME_TO_EXT.get(mime)
+    if not ext:
+        return filename
+    p = Path(filename)
+    cur_ext = p.suffix.lower()
+    if not cur_ext or cur_ext in _SCRIPT_EXTS:
+        stem = p.stem if cur_ext in _SCRIPT_EXTS else filename
+        return sanitize_filename(f"{stem}{ext}")
+    return filename
+
+
+def _needs_probed_name(filename: str) -> bool:
+    if not filename:
+        return True
+    p = Path(filename)
+    cur_ext = p.suffix.lower()
+    stem_lower = p.stem.lower()
+    return (
+        stem_lower == "download"
+        or stem_lower.startswith("download_")
+        or not cur_ext
+        or cur_ext in _SCRIPT_EXTS
+    )
+
+
 def _filename_from_url(url: str) -> str:
     parsed = urlparse(url)
     path = unquote(parsed.path)
@@ -104,6 +165,7 @@ def probe_url(
 
     final_url = url
     filename: Optional[str] = None
+    content_type: Optional[str] = None
     total_size: Optional[int] = None
     supports_range = False
 
@@ -113,6 +175,7 @@ def probe_url(
         final_url = resp.url or url
         if resp.status_code < 400:
             filename = _parse_content_disposition(resp.headers.get("Content-Disposition"))
+            content_type = resp.headers.get("Content-Type")
             cl = resp.headers.get("Content-Length")
             if cl and cl.isdigit():
                 total_size = int(cl)
@@ -123,7 +186,7 @@ def probe_url(
         pass
 
     # Fallback / verification using Range: bytes=0-0 if needed
-    if total_size is None or not supports_range:
+    if total_size is None or not supports_range or not filename:
         try:
             range_headers = dict(headers)
             range_headers["Range"] = "bytes=0-0"
@@ -139,6 +202,8 @@ def probe_url(
                     filename = _parse_content_disposition(
                         resp.headers.get("Content-Disposition")
                     )
+                if not content_type:
+                    content_type = resp.headers.get("Content-Type")
                 if resp.status_code == 206:
                     supports_range = True
                     cr = resp.headers.get("Content-Range", "")
@@ -155,6 +220,7 @@ def probe_url(
 
     if not filename:
         filename = _filename_from_url(final_url)
+    filename = _apply_mime_extension(filename, content_type)
 
     return final_url, filename, total_size, supports_range
 
@@ -438,7 +504,7 @@ class DownloadManager:
                     return
                 with self._lock:
                     task.url = final_url
-                    if not task.filename or task.filename.startswith("download_"):
+                    if _needs_probed_name(task.filename):
                         task.filename = probed_name
                         task.category = detect_category(task.filename)
                     task.total_size = total_size
@@ -570,6 +636,22 @@ class DownloadManager:
                         shutil.copyfileobj(in_f, out_f, length=1024 * 1024)
 
             shutil.rmtree(temp_dir, ignore_errors=True)
+
+            # Magic-byte safety net for PDFs saved without .pdf extension
+            try:
+                p_final = Path(final_path)
+                if p_final.suffix.lower() != ".pdf" and (
+                    not p_final.suffix or p_final.suffix.lower() in _SCRIPT_EXTS
+                ):
+                    with open(final_path, "rb") as chk:
+                        magic = chk.read(5)
+                    if magic == b"%PDF-":
+                        stem = p_final.stem if p_final.suffix.lower() in _SCRIPT_EXTS else p_final.name
+                        pdf_path = self._unique_filepath(task.save_dir, f"{stem}.pdf")
+                        os.replace(final_path, pdf_path)
+                        final_path = pdf_path
+            except OSError:
+                pass
 
             actual_size = os.path.getsize(final_path)
             with self._lock:
