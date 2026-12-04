@@ -26,11 +26,13 @@ class ExtensionBridge:
         self,
         manager: DownloadManager,
         on_incoming_url: Optional[Callable[[str, Optional[str], Optional[dict], bool], None]] = None,
+        on_shutdown_request: Optional[Callable[[], None]] = None,
         host: str = BRIDGE_HOST,
         port: int = BRIDGE_PORT,
     ) -> None:
         self.manager = manager
         self.on_incoming_url = on_incoming_url
+        self.on_shutdown_request = on_shutdown_request
         self.host = host
         self.port = port
         self._server: Optional[_ThreadedBridgeServer] = None
@@ -83,6 +85,13 @@ class ExtensionBridge:
                     self._send_json(404, {"error": "Not found"})
 
             def do_POST(self):
+                if self.path == "/shutdown":
+                    self._send_json(200, {"ok": True, "shutting_down": True})
+                    threading.Thread(target=bridge.stop, daemon=True).start()
+                    if bridge.on_shutdown_request:
+                        bridge.on_shutdown_request()
+                    return
+
                 if self.path == "/probe_video":
                     try:
                         length = int(self.headers.get("Content-Length", "0"))
@@ -156,13 +165,29 @@ class ExtensionBridge:
 
         try:
             self._server = _ThreadedBridgeServer((self.host, self.port), Handler)
+        except OSError:
+            # Ask any stale EDM instance holding the port to shut down, then retry once
+            try:
+                import time
+                import urllib.request
+
+                req = urllib.request.Request(
+                    f"http://{self.host}:{self.port}/shutdown",
+                    data=b"{}",
+                    headers={"Content-Type": "application/json"},
+                    method="POST",
+                )
+                urllib.request.urlopen(req, timeout=1.5).read()
+                time.sleep(0.6)
+                self._server = _ThreadedBridgeServer((self.host, self.port), Handler)
+            except Exception:
+                self._server = None
+
+        if self._server is not None:
             self._thread = threading.Thread(
                 target=self._server.serve_forever, daemon=True
             )
             self._thread.start()
-        except OSError:
-            # Port already in use (e.g. another EDM instance or test)
-            self._server = None
 
     def stop(self) -> None:
         if self._server is not None:

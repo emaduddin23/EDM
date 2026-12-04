@@ -990,6 +990,7 @@ class EDMApp(tk.Tk):
         self.bridge = ExtensionBridge(
             manager=self.manager,
             on_incoming_url=self._handle_extension_download,
+            on_shutdown_request=lambda: self._incoming_queue.put(("__SHUTDOWN__",)),
         )
         self.bridge.start()
         self.protocol("WM_DELETE_WINDOW", self._on_close)
@@ -1380,6 +1381,9 @@ class EDMApp(tk.Tk):
         while not self._incoming_queue.empty():
             try:
                 item = self._incoming_queue.get_nowait()
+                if len(item) == 1 and item[0] == "__SHUTDOWN__":
+                    self._quit_app()
+                    return
                 self._process_extension_download(*item)
             except queue.Empty:
                 break
