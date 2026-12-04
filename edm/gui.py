@@ -78,7 +78,8 @@ def _win32_force_visible(win: tk.Wm) -> None:
             import ctypes
 
             user32 = ctypes.windll.user32
-            hwnd = user32.GetParent(win.winfo_id()) or win.winfo_id()
+            GA_ROOT = 2
+            hwnd = user32.GetAncestor(win.winfo_id(), GA_ROOT) or win.winfo_id()
             SW_SHOWNORMAL = 1
             SW_RESTORE = 9
             if user32.IsIconic(hwnd):
@@ -440,9 +441,10 @@ class AddUrlDialog(tk.Toplevel):
             video_format=self.quality_var.get(),
         )
         parent_win = self.master
-        self.destroy()
+        self.withdraw()
         if start_now:
             DownloadProgressDialog(parent_win, self.manager, task.id)
+        self.after(50, lambda: self.winfo_exists() and self.destroy())
 
 
 class DownloadProgressDialog(tk.Toplevel):
@@ -671,8 +673,9 @@ class DownloadProgressDialog(tk.Toplevel):
         if task.status == DownloadStatus.COMPLETED:
             if self.manager.settings.show_complete_dialog:
                 parent_win = self.master
-                self.destroy()
+                self.withdraw()
                 DownloadCompleteDialog(parent_win, self.manager, task)
+                self.after(50, lambda: self.winfo_exists() and self.destroy())
                 return
             self.title(f"Download complete — {short_name}")
             self.file_var.set(f"Download complete — {short_name}")
