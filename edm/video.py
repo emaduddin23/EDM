@@ -280,9 +280,9 @@ def download_video_task(
         or base_stem.isdigit()
     )
     if generic:
-        base_stem = "%(title).150B"
+        base_stem = "%(title).80s"
     else:
-        base_stem = base_stem.replace("%", "%%")
+        base_stem = base_stem[:80].rstrip(". ").replace("%", "%%")
     outtmpl = os.path.join(task.save_dir, f"{base_stem}.%(ext)s")
 
     final_filepath: Optional[str] = None

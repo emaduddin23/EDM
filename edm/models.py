@@ -50,11 +50,17 @@ def detect_category(filename: str) -> FileCategory:
     return FileCategory.OTHER
 
 
-def sanitize_filename(name: str) -> str:
+def sanitize_filename(name: str, max_len: int = 100) -> str:
     name = name.strip().strip('"').strip("'")
     name = os.path.basename(name)
     name = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", name)
-    return name or f"download_{int(time.time())}"
+    p = Path(name)
+    stem = p.stem.rstrip(". ")
+    ext = p.suffix
+    if len(stem) > max_len:
+        stem = stem[:max_len].rstrip(". ")
+    cleaned = f"{stem}{ext}".strip()
+    return cleaned or f"download_{int(time.time())}"
 
 
 def format_size(num_bytes: Optional[int]) -> str:
