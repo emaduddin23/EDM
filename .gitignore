@@ -10,6 +10,7 @@ data/
 *.db
 *.part
 *.edm.json
+!com.emad.edm.json
 
 # IDE / OS
 .vscode/

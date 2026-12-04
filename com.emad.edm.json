@@ -1,0 +1,11 @@
+{
+  "name": "com.emad.edm",
+  "description": "EDM Native Messaging Host (Auto-launches EDM like IDM)",
+  "path": "c:\\Users\\EMAD\\Desktop\\EDM\\edm_native_host.bat",
+  "type": "stdio",
+  "allowed_origins": [
+    "chrome-extension://bmfmdonagbpecbdidhcijnicihoiajdb/",
+    "chrome-extension://gfdihmggeecgnpjhpolmfnecmkggeich/",
+    "chrome-extension://lebaiciebgcngliahijgknknkfilnnhf/"
+  ]
+}
