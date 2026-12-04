@@ -1476,7 +1476,6 @@ class EDMApp(tk.Tk):
     ) -> None:
         if choose_quality:
             def open_dialog() -> None:
-                self._bring_to_front()
                 AddUrlDialog(
                     self,
                     self.manager,
@@ -1502,7 +1501,7 @@ class EDMApp(tk.Tk):
             if auto_start:
                 DownloadProgressDialog(self, self.manager, task.id)
             else:
-                self._bring_to_front()
+                AddUrlDialog(self, self.manager, initial_url=url, initial_quality=video_format)
         self.after(0, focus_new_task)
 
     def _bring_to_front(self) -> None:
