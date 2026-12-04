@@ -241,13 +241,8 @@
   function openInEdm(url, quality) {
     if (teardownIfInvalid()) return;
     const btn = document.getElementById(BTN_ID);
-    if (btn) {
-      const prev = btn.textContent;
-      btn.textContent = "✓ Downloading in EDM!";
-      setTimeout(() => {
-        if (document.getElementById(BTN_ID)) btn.textContent = prev;
-      }, 2200);
-    }
+    const prev = btn ? btn.textContent : "";
+    if (btn) btn.textContent = "Opening EDM...";
     try {
       chrome.runtime.sendMessage(
         {
@@ -256,12 +251,18 @@
           video_format: quality,
           choose_quality: true
         },
-        () => {
+        (resp) => {
           void chrome.runtime?.lastError;
+          if (btn && document.getElementById(BTN_ID)) {
+            btn.textContent = resp && resp.ok ? "✓ Opened in EDM!" : "⚠ Open EDM First";
+            setTimeout(() => {
+              if (document.getElementById(BTN_ID)) btn.textContent = prev;
+            }, 2000);
+          }
         }
       );
     } catch {
-      // Ignore invalidated context
+      if (btn && document.getElementById(BTN_ID)) btn.textContent = prev;
     }
   }
 

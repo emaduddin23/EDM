@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import queue
 import re
 import subprocess
 import sys
@@ -984,6 +985,7 @@ class EDMApp(tk.Tk):
                 pass
 
         self._ui_dirty = threading.Event()
+        self._incoming_queue: queue.Queue = queue.Queue()
         self.manager = DownloadManager(storage=storage, on_update=lambda: self._ui_dirty.set())
         self.bridge = ExtensionBridge(
             manager=self.manager,
@@ -1375,6 +1377,12 @@ class EDMApp(tk.Tk):
                 self.seg_canvas.create_rectangle(x0 + 1, 5, x0 + 1 + max(1, (seg_w - 2) * pct), h - 5, fill=color, outline="")
 
     def _ui_tick(self) -> None:
+        while not self._incoming_queue.empty():
+            try:
+                item = self._incoming_queue.get_nowait()
+                self._process_extension_download(*item)
+            except queue.Empty:
+                break
         if self._ui_dirty.is_set():
             self._ui_dirty.clear()
             self._refresh_table()
@@ -1477,15 +1485,27 @@ class EDMApp(tk.Tk):
         choose_quality: bool = False,
         video_format: str = "Best Quality (MP4)",
     ) -> None:
+        # Thread-safe: enqueue for the main Tk thread's _ui_tick to process
+        self._incoming_queue.put(
+            (url, filename, headers, auto_start, choose_quality, video_format)
+        )
+
+    def _process_extension_download(
+        self,
+        url: str,
+        filename: Optional[str],
+        headers: Optional[dict],
+        auto_start: bool,
+        choose_quality: bool = False,
+        video_format: str = "Best Quality (MP4)",
+    ) -> None:
         if choose_quality:
-            def open_dialog() -> None:
-                AddUrlDialog(
-                    self,
-                    self.manager,
-                    initial_url=url,
-                    initial_quality=video_format,
-                )
-            self.after(0, open_dialog)
+            AddUrlDialog(
+                self,
+                self.manager,
+                initial_url=url,
+                initial_quality=video_format,
+            )
             return
 
         task = self.manager.add_download(
@@ -1495,17 +1515,15 @@ class EDMApp(tk.Tk):
             start_immediately=auto_start,
             video_format=video_format,
         )
-        def focus_new_task() -> None:
-            self.selected_task_id = task.id
-            self._refresh_table()
-            if self.tree.exists(task.id):
-                self.tree.selection_set(task.id)
-                self.tree.see(task.id)
-            if auto_start:
-                DownloadProgressDialog(self, self.manager, task.id)
-            else:
-                AddUrlDialog(self, self.manager, initial_url=url, initial_quality=video_format)
-        self.after(0, focus_new_task)
+        self.selected_task_id = task.id
+        self._refresh_table()
+        if self.tree.exists(task.id):
+            self.tree.selection_set(task.id)
+            self.tree.see(task.id)
+        if auto_start:
+            DownloadProgressDialog(self, self.manager, task.id)
+        else:
+            AddUrlDialog(self, self.manager, initial_url=url, initial_quality=video_format)
 
     def _bring_to_front(self) -> None:
         _win32_force_visible(self)
