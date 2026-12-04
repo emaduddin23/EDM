@@ -31,3 +31,18 @@ $RunKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run"
 $StartupCmd = "`"$PythonW`" `"$ScriptPath`" --tray"
 Set-ItemProperty -Path $RunKey -Name "EDM" -Value $StartupCmd
 Write-Output "Registered Windows Startup: $StartupCmd"
+
+# Register Chrome / Edge / Brave Native Messaging Host (auto-launches EDM like IDMMsgHost.exe)
+$HostManifest = Join-Path $AppDir "com.emad.edm.json"
+if (Test-Path $HostManifest) {
+    $BrowserKeys = @(
+        "HKCU:\Software\Google\Chrome\NativeMessagingHosts\com.emad.edm",
+        "HKCU:\Software\Microsoft\Edge\NativeMessagingHosts\com.emad.edm",
+        "HKCU:\Software\BraveSoftware\Brave-Browser\NativeMessagingHosts\com.emad.edm"
+    )
+    foreach ($BKey in $BrowserKeys) {
+        New-Item -Path $BKey -Force | Out-Null
+        Set-ItemProperty -Path $BKey -Name "(Default)" -Value $HostManifest
+        Write-Output "Registered Native Messaging Host: $BKey -> $HostManifest"
+    }
+}

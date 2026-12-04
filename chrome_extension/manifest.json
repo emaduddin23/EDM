@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "EDM — Emad Download Manager",
+  "name": "EDM \u2014 Emad Download Manager",
   "version": "1.1.0",
   "description": "Catch browser downloads and download videos from YouTube, Facebook, Instagram, TikTok & more with EDM.",
   "permissions": [
@@ -8,7 +8,8 @@
     "contextMenus",
     "storage",
     "notifications",
-    "activeTab"
+    "activeTab",
+    "nativeMessaging"
   ],
   "host_permissions": [
     "http://127.0.0.1:49152/*"
@@ -30,13 +31,15 @@
         "*://*.twitch.tv/*",
         "*://*.reddit.com/*"
       ],
-      "js": ["content_video_btn.js"],
+      "js": [
+        "content_video_btn.js"
+      ],
       "run_at": "document_idle"
     }
   ],
   "action": {
     "default_popup": "popup.html",
-    "default_title": "EDM — Emad Download Manager",
+    "default_title": "EDM \u2014 Emad Download Manager",
     "default_icon": {
       "16": "icons/icon16.png",
       "48": "icons/icon48.png",
@@ -47,5 +50,6 @@
     "16": "icons/icon16.png",
     "48": "icons/icon48.png",
     "128": "icons/icon128.png"
-  }
+  },
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA2bQ4V6oLxs1tRtlQBJVYV16JNluFXMc43RufBFWLEpkLRAzVu+asiYwCNqF6qao4l3Hv1kZRAE3we3oXgu3MRAN5gKfK4g8sQVj1skJ4uNsgUNCCWprlcAOzehS4FTs+hxTsNLOeBByafdybFmkS6d+6OX+cgMvS/Y5xWBnzHakYiBhtc39oHirqCx2sQMVio+L1xa/rbTNbK7N52JhZ8tezhsLQx6Icz95y5cTHIStZ+rKUGC14r4JyKRwGsMQMcCgF+C1kbQoKfFVWZD0uioRATor36Zy+eBezO8BwcdgVEKIXawu+wZkGTnJxuQ8o6NjTkApjrPWD1y7yToNvgwIDAQAB"
 }

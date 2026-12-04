@@ -1,4 +1,5 @@
 const BRIDGE_URL = "http://127.0.0.1:49152";
+const NATIVE_HOST = "com.emad.edm";
 const SKIP_PROTOCOLS = ["blob:", "data:", "chrome:", "chrome-extension:", "about:"];
 
 async function getInterceptEnabled() {
@@ -18,6 +19,35 @@ async function isEdmRunning() {
   }
 }
 
+function launchViaNativeHost() {
+  return new Promise((resolve) => {
+    try {
+      if (!chrome.runtime.sendNativeMessage) {
+        resolve(false);
+        return;
+      }
+      chrome.runtime.sendNativeMessage(
+        NATIVE_HOST,
+        { action: "ensure" },
+        (resp) => {
+          void chrome.runtime.lastError;
+          resolve(Boolean(resp && resp.ok));
+        }
+      );
+    } catch {
+      resolve(false);
+    }
+  });
+}
+
+// Like IDMMsgHost.exe: if EDM isn't running, launch it automatically on the user's real desktop!
+async function ensureEdmRunning() {
+  if (await isEdmRunning()) return true;
+  const started = await launchViaNativeHost();
+  if (started) return true;
+  return await isEdmRunning();
+}
+
 async function sendToEdm({
   url,
   filename = "",
@@ -26,6 +56,10 @@ async function sendToEdm({
   choose_quality = false,
   video_format = "Best Quality (MP4)"
 }) {
+  const ready = await ensureEdmRunning();
+  if (!ready) {
+    throw new Error("Could not start EDM desktop service");
+  }
   const resp = await fetch(`${BRIDGE_URL}/download`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -62,7 +96,6 @@ function notify(title, message) {
   }
 }
 
-// Create right-click context menu cleanly on install/reload
 function setupContextMenu() {
   chrome.contextMenus.removeAll(() => {
     void chrome.runtime.lastError;
@@ -79,8 +112,14 @@ function setupContextMenu() {
   });
 }
 
-chrome.runtime.onInstalled.addListener(setupContextMenu);
-chrome.runtime.onStartup.addListener(setupContextMenu);
+chrome.runtime.onInstalled.addListener(() => {
+  setupContextMenu();
+  void ensureEdmRunning();
+});
+chrome.runtime.onStartup.addListener(() => {
+  setupContextMenu();
+  void ensureEdmRunning();
+});
 
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   if (info.menuItemId !== "edm-download-link") return;
@@ -91,28 +130,31 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
     return;
   }
   try {
-    const running = await isEdmRunning();
-    if (!running) {
-      notify("EDM is not running", "Please open EDM desktop app first.");
-      return;
-    }
     await sendToEdm({
       url: targetUrl,
       referrer: tab?.url || "",
-      auto_start: !isPageClick,
-      choose_quality: isPageClick
+      auto_start: false,
+      choose_quality: true
     });
-    notify("Sent to EDM", isPageClick ? "Choose video quality in EDM." : "Download started in EDM.");
   } catch (err) {
     notify("EDM Error", String(err));
   }
 });
 
-// Handle floating "Download with EDM" button & dynamic quality probe
+// Handle floating "Download with EDM" button, popup wake, & dynamic quality probe
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  if (msg && msg.type === "edm-ensure-running") {
+    (async () => {
+      const ok = await ensureEdmRunning();
+      try { sendResponse({ ok }); } catch {}
+    })();
+    return true;
+  }
+
   if (msg && msg.type === "edm-probe-video") {
     (async () => {
       try {
+        await ensureEdmRunning();
         const resp = await fetch(`${BRIDGE_URL}/probe_video`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -131,12 +173,6 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg && msg.type === "edm-download-video") {
     (async () => {
       try {
-        const running = await isEdmRunning();
-        if (!running) {
-          notify("EDM is not running", "Please open EDM desktop app first.");
-          try { sendResponse({ ok: false }); } catch {}
-          return;
-        }
         await sendToEdm({
           url: msg.url,
           referrer: sender.tab?.url || "",
@@ -146,6 +182,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         });
         try { sendResponse({ ok: true }); } catch {}
       } catch (err) {
+        notify("EDM Error", String(err));
         try { sendResponse({ ok: false, error: String(err) }); } catch {}
       }
     })();
@@ -168,7 +205,7 @@ chrome.downloads.onCreated.addListener(async (item) => {
   if (!url || SKIP_PROTOCOLS.some((p) => url.startsWith(p))) return;
   if (!url.startsWith("http://") && !url.startsWith("https://")) return;
 
-  const running = await isEdmRunning();
+  const running = await ensureEdmRunning();
   if (!running) {
     return;
   }
@@ -189,7 +226,6 @@ chrome.downloads.onCreated.addListener(async (item) => {
       auto_start: false,
       choose_quality: true
     });
-    notify("Intercepted by EDM", filename ? `Downloading ${filename} in EDM` : "Download sent to EDM.");
   } catch (err) {
     notify("EDM Error", String(err));
   }

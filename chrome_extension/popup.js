@@ -13,7 +13,16 @@ const feedback = document.getElementById("feedback");
 
 async function refreshStatus() {
   try {
-    const resp = await fetch(`${BRIDGE_URL}/status`);
+    let resp = await fetch(`${BRIDGE_URL}/status`).catch(() => null);
+    if (!resp || !resp.ok) {
+      await new Promise((r) =>
+        chrome.runtime.sendMessage({ type: "edm-ensure-running" }, () => {
+          void chrome.runtime.lastError;
+          r();
+        })
+      );
+      resp = await fetch(`${BRIDGE_URL}/status`);
+    }
     if (!resp.ok) throw new Error("Offline");
     const data = await resp.json();
     statusPill.textContent = "Connected";
